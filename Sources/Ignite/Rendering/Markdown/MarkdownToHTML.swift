@@ -23,13 +23,30 @@ public struct MarkdownToHTML: ArticleRenderer, MarkupVisitor {
     /// to the first heading.
     public var removeTitleFromBody: Bool
 
+    /// Creates the IDs of headings, or `nil` if headings should not have IDs.
+    private var headingIDGenerator: HeadingIDGenerator?
+
     /// Parses Markdown provided as a direct input string.
     /// - Parameters:
     ///   - markdown: The Markdown to parse.
     ///   - removeTitleFromBody: True if the first title should be removed
     ///   from the final `body` property.
     public init(markdown: String, removeTitleFromBody: Bool) {
+        self.init(markdown: markdown, removeTitleFromBody: removeTitleFromBody, addHeadingIDs: false)
+    }
+
+    /// Parses Markdown provided as a direct input string, optionally giving each heading an ID
+    /// so that it can be linked to.
+    /// - Parameters:
+    ///   - markdown: The Markdown to parse.
+    ///   - removeTitleFromBody: True if the first title should be removed
+    ///   from the final `body` property.
+    ///   - addHeadingIDs: True if headings should have an `id` attribute created from their
+    ///   text, such as `<h2 id="getting-started">`. IDs are unique within this Markdown only,
+    ///   so take care when showing several pieces of Markdown on the same page.
+    public init(markdown: String, removeTitleFromBody: Bool, addHeadingIDs: Bool) {
         self.removeTitleFromBody = removeTitleFromBody
+        headingIDGenerator = addHeadingIDs ? HeadingIDGenerator() : nil
         let document = Markdown.Document(parsing: markdown)
         body = visit(document)
     }
@@ -122,7 +139,9 @@ public struct MarkdownToHTML: ArticleRenderer, MarkupVisitor {
             }
         }
 
-        return "<h\(heading.level)>\(headingContent)</h\(heading.level)>"
+        let id = headingIDGenerator?.id(for: heading)
+        let attribute = id.map { " id=\"\($0)\"" } ?? ""
+        return "<h\(heading.level)\(attribute)>\(headingContent)</h\(heading.level)>"
     }
 
     /// Processes a block of HTML markup.

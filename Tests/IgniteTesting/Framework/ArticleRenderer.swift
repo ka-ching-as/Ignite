@@ -27,6 +27,41 @@ struct ArticleRendererTests {
         #expect(element.body == "<\(expectedTag)>\(expectedContent)</\(expectedTag)>")
     }
 
+    @Test("Heading IDs are created from the heading's text", arguments: [
+        ("## Getting Started", "getting-started"),
+        ("## The `Product` Import Endpoint", "the-product-import-endpoint"),
+        ("## For any AI tool: `llms.txt`", "for-any-ai-tool-llmstxt"),
+        ("## Type: `percentage_by_condition`", "type-percentage_by_condition"),
+        ("## Using `Array<String>`", "using-arraystring"),
+        ("## **Bold** and [a link](/page)", "bold-and-a-link"),
+        ("## Some <b>HTML</b>", "some-html"),
+        ("## Fish & chips - the   recipe", "fish-chips-the-recipe"),
+        ("## Café Ærø", "cafe-r"),
+        ("## 日本語", "_1"),
+    ])
+    func addsHeadingIDs(markdown: String, expected: String) async throws {
+        let element = MarkdownToHTML(markdown: markdown, removeTitleFromBody: false, addHeadingIDs: true)
+        #expect(element.body.hasPrefix("<h2 id=\"\(expected)\">"))
+    }
+
+    @Test("Repeated headings get different IDs")
+    func makesHeadingIDsUnique() async throws {
+        let element = MarkdownToHTML(
+            markdown: "# Read\n\n## Read\n\n## Read\n\n## Read 1\n\n## read_1",
+            removeTitleFromBody: false,
+            addHeadingIDs: true
+        )
+        let ids = element.body.matches(of: #/id="([^"]*)"/#).map { String($0.1) }
+        #expect(ids == ["read", "read_1", "read_2", "read-1", "read_3"])
+    }
+
+    @Test("A title removed from the body does not use up an ID")
+    func removedTitleHasNoID() async throws {
+        let element = MarkdownToHTML(markdown: "# Read\n\n## Read", removeTitleFromBody: true, addHeadingIDs: true)
+        #expect(element.title == "Read")
+        #expect(element.body == "<h2 id=\"read\">Read</h2>")
+    }
+
     @Test("Text is escaped for HTML", arguments: [
         ("Use &lt;strong> for bold", "<p>Use &lt;strong&gt; for bold</p>"),
         ("Fish & chips", "<p>Fish &amp; chips</p>"),
